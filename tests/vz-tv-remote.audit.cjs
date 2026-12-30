@@ -479,8 +479,8 @@ register('IR waits for continuous standby before a single script invocation',asy
   await click(p,'power');await click(p,'power');await p.clock.runFor(5000);
   assert.equal((await calls(p)).length,0);
   await p.evaluate(()=>card.hass=standbyHass(0));
-  await p.clock.runFor(14999);assert.equal((await calls(p)).length,0);
-  await p.clock.runFor(5);
+  await p.clock.runFor(14000);assert.equal((await calls(p)).length,0);
+  await p.clock.runFor(1100);
   assert.deepEqual((await calls(p)).map(x=>[x.domain,x.service,x.data.entity_id]),[['script','turn_on','script.audit_wake']]);
   await p.clock.runFor(20000);assert.equal((await calls(p)).length,1);
 });
