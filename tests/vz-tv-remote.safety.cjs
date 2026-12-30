@@ -325,4 +325,21 @@ register('a changed low power reading restarts the server-compatible standby dwe
  assert.equal((await calls(p)).length,1);
 });
 
+register('a foreground retry retires an expired reservation even if the timer was suspended',async p=>{
+ await p.clock.install();
+ await p.evaluate(()=>{
+  card.setConfig({entity:'media_player.audit_a',power_on_script:'script.audit_wake'});
+  const h=makeHass('off');
+  h.states['script.audit_wake']={state:'off',attributes:{}};
+  card.hass=h;
+ });
+ await click(p,'power');
+ await click(p,'power');
+ assert.equal((await calls(p)).length,1);
+ const time=await p.evaluate(()=>Date.now());
+ await p.clock.setSystemTime(time+92000);
+ await click(p,'power');
+ assert.equal((await calls(p)).length,2);
+});
+
 runBrowserTests(tests, setup);
