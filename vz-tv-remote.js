@@ -337,8 +337,9 @@ class VzTvRemote extends HTMLElement {
   render() {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><main>
       <header>${button('back','Indietro',icon('chevron-left'),'back')}<div class="tv-icon">${icon('television')}</div><div class="identity"><strong data-name>TV</strong><span class="status"><i></i><span data-state>Stato TV</span></span></div>${button('power','Accendi o spegni TV',icon('power'),'power')}</header>
+      <div class="feedback" role="status" hidden></div>
       <nav aria-label="Sezioni telecomando">${tabs.map(([id,glyph,label])=>button(`tab:${id}`,label,`${icon(glyph)}<span>${label}</span>`,'tab')).join('')}</nav>
-      <section class="panel" data-panel></section><div class="feedback" role="status" hidden></div>
+      <section class="panel" data-panel></section>
       </main></ha-card>`;
     this.renderPage();
     this.renderFeedback();
@@ -499,8 +500,13 @@ class VzTvRemote extends HTMLElement {
     const problem = this.interactionProblem(target, wake);
     if (problem) return problem;
 
-    const existing = findWake(target, domain === 'script' ? data.entity_id : this.config.power_on_script);
+    const script = domain === 'script' ? data.entity_id : this.config.power_on_script;
+    let existing = findWake(target, script);
     if (wake && document.hidden) return 'Comandi disattivati quando la pagina è nascosta.';
+    if (wake && existing && existing !== reservation && existing.deadline <= Date.now()) {
+      existing.owner.scheduleWakeTimeout(existing);
+      existing = findWake(target, script);
+    }
     if (wake && existing && existing !== reservation) {
       return existing.phase === 'standby'
         ? 'Accensione già richiesta. Attendo lo standby stabile.'
@@ -510,9 +516,9 @@ class VzTvRemote extends HTMLElement {
       if (!wake || !isScriptId(data.entity_id) || data.entity_id !== this.config.power_on_script) {
         return 'Script di accensione non valido.';
       }
-      const script = this._hass.states?.[data.entity_id];
-      if (script?.state === 'on') return 'Script di accensione già in esecuzione.';
-      if (script?.state !== 'off') return 'Script di accensione non disponibile.';
+      const scriptState = this._hass.states?.[data.entity_id];
+      if (scriptState?.state === 'on') return 'Script di accensione già in esecuzione.';
+      if (scriptState?.state !== 'off') return 'Script di accensione non disponibile.';
     }
     if (wake && domain === 'media_player' && this.config.power_on_script) return 'Usa lo script di accensione configurato.';
     const services = this._hass.services;
@@ -723,8 +729,10 @@ class VzTvRemote extends HTMLElement {
         this.readPowerReport(wake, snapshot);
         return;
       }
-      // A low reading after an observed invalid interval starts a new dwell.
+      // Match the server's standby condition: the most recent power change
+      // starts a new dwell even when the value remains below the threshold.
       if (wake.lowSince === undefined) wake.lowSince = wake.invalidSinceStart ? now : reading.changed;
+      else wake.lowSince = Math.max(wake.lowSince, reading.changed);
       const tvTime = timestamp(this.state?.last_changed, now);
       const offSince = Number.isFinite(tvTime) ? tvTime : wake.requestedAt;
       const remaining = wake.dwellMs - (now - Math.max(offSince, wake.lowSince));
