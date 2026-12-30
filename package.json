@@ -1,0 +1,20 @@
+{
+  "name": "vz-tv-remote",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Development checks for the standalone Home Assistant LG webOS card",
+  "scripts": {
+    "lint": "eslint vz-tv-remote.js tests/*.cjs",
+    "check": "node --check vz-tv-remote.js && node --check tests/vz-tv-remote.audit.cjs && node --check tests/vz-tv-remote.safety.cjs && node --check tests/browser-runtime.cjs && node --check tests/coverage.cjs && node --check tests/mobile-compat.cjs",
+    "test": "node tests/vz-tv-remote.audit.cjs && node tests/vz-tv-remote.safety.cjs",
+    "audit": "npm run check && npm run lint && npm test",
+    "coverage": "node tests/coverage.cjs",
+    "mobile": "node tests/mobile-compat.cjs"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
+    "playwright": "1.58.2"
+  }
+}
