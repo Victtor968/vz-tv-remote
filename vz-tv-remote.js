@@ -723,8 +723,10 @@ class VzTvRemote extends HTMLElement {
         this.readPowerReport(wake, snapshot);
         return;
       }
-      // A low reading after an observed invalid interval starts a new dwell.
+      // Match the server's standby condition: the most recent power change
+      // starts a new dwell even when the value remains below the threshold.
       if (wake.lowSince === undefined) wake.lowSince = wake.invalidSinceStart ? now : reading.changed;
+      else wake.lowSince = Math.max(wake.lowSince, reading.changed);
       const tvTime = timestamp(this.state?.last_changed, now);
       const offSince = Number.isFinite(tvTime) ? tvTime : wake.requestedAt;
       const remaining = wake.dwellMs - (now - Math.max(offSince, wake.lowSince));

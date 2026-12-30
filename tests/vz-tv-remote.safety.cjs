@@ -301,4 +301,28 @@ register('unsupported pointer capture retains simple click without starting a ho
  await p.evaluate(()=>{const b=card.shadowRoot.querySelector('[data-action="volume:down"]');b.setPointerCapture=()=>{throw new Error('Synthetic capture failure')}});await click(p,'volume:down');assert.deepEqual((await calls(p)).map(x=>x.service),['volume_down']);assert.equal(await p.evaluate(()=>Boolean(card.hold)),false);
 });
 
+register('a changed low power reading restarts the server-compatible standby dwell',async p=>{
+ await p.clock.install();
+ await p.evaluate(()=>{
+  card.setConfig({entity:'media_player.audit_a',power_on_script:'script.audit_wake',power_on_sensor:'sensor.audit_power'});
+  const h=makeHass('off');
+  const now=new Date().toISOString();
+  h.states['media_player.audit_a'].last_changed=new Date(Date.now()-20000).toISOString();
+  h.states['script.audit_wake']={state:'off',attributes:{}};
+  h.states['sensor.audit_power']={state:'2',attributes:{unit_of_measurement:'W'},last_changed:now,last_reported:now};
+  card.hass=h;
+ });
+ await click(p,'power');
+ await p.clock.runFor(5000);
+ await p.evaluate(()=>{
+  const h=card._hass;
+  const now=new Date().toISOString();
+  card.hass={...h,states:{...h.states,'sensor.audit_power':{...h.states['sensor.audit_power'],state:'0',last_changed:now,last_reported:now}}};
+ });
+ await p.clock.runFor(11000);
+ assert.equal((await calls(p)).length,0,'IR must wait 15 seconds after the latest power change');
+ await p.clock.runFor(4000);
+ assert.equal((await calls(p)).length,1);
+});
+
 runBrowserTests(tests, setup);
